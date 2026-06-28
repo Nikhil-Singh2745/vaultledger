@@ -2,7 +2,7 @@
 
 A Stripe-inspired payment orchestration engine built with Laravel 12 and SQLite.
 
-This is the first in a series of standalone PHP projects I had built in the past to model specific, technically interesting subsystems from well-known products. Originally, these were closed source but i decided to open source them one by one. None of these have frontends. None of them are production-ready end-to-end applications. That's intentional — the goal is to go deep on the engineering, not wide on the feature set.
+This is the first in a series of standalone PHP projects I had built in the past to model specific, technically interesting subsystems from well-known products. Originally, these were closed source but i decided to open source them one by one. None of these have frontends. None of them are production-ready end-to-end applications. That's intentional - the goal is to go deep on the engineering, not wide on the feature set.
 
 ---
 
@@ -28,19 +28,19 @@ created -> processing -> authorized -> captured -> partially_refunded -> refunde
                             failed
 ```
 
-Every transition is validated by guards before it executes. Guards check preconditions like "the capture amount cannot exceed the authorized amount" and "you cannot refund more than you've captured." If a guard fails, the API returns a 422 with a machine-readable `error.code` field — the same pattern Stripe uses.
+Every transition is validated by guards before it executes. Guards check preconditions like "the capture amount cannot exceed the authorized amount" and "you cannot refund more than you've captured." If a guard fails, the API returns a 422 with a machine-readable `error.code` field - the same pattern Stripe uses.
 
 State transitions are wrapped in database transactions. The payment record is updated, the event is written, and the ledger entries are recorded atomically. If any of that fails, nothing is committed.
 
 ### Event Sourcing
 
-The `payments` table is a projection. The source of truth is the `payment_events` table — an append-only, immutable log of every state change, with a full JSON snapshot of the payment at the time of the event.
+The `payments` table is a projection. The source of truth is the `payment_events` table - an append-only, immutable log of every state change, with a full JSON snapshot of the payment at the time of the event.
 
 I can rebuild the current state of any payment by replaying its events chronologically. There's an Artisan command (`vaultledger:verify-projections`) that does exactly that across all payments and reports any inconsistencies between the event log and the stored projection.
 
 ### Double-Entry Accounting Ledger
 
-Every money movement creates a balanced debit/credit pair. If the entries don't balance, the transaction is rejected. Ledger entries are immutable — there's no `updateEntry()` method and model events block direct mutations. Corrections are new entries. That's how accounting works.
+Every money movement creates a balanced debit/credit pair. If the entries don't balance, the transaction is rejected. Ledger entries are immutable - there's no `updateEntry()` method and model events block direct mutations. Corrections are new entries. That's how accounting works.
 
 The system accounts and their roles:
 
@@ -57,7 +57,7 @@ A complete lifecycle (create → authorize → capture → refund) results in se
 
 ### Money Value Object
 
-Amounts are stored as integer cents throughout. No floats anywhere near money — that's a requirement, not a preference.
+Amounts are stored as integer cents throughout. No floats anywhere near money - that's a requirement, not a preference.
 
 The `Money` class handles:
 
@@ -71,10 +71,10 @@ The `Money` class handles:
 A middleware intercepts all mutating requests that include an `Idempotency-Key` header. The algorithm:
 
 1. Compute a fingerprint: `sha256(method|path|body)`
-2. If the key exists, is completed, and the fingerprint matches — replay the stored response immediately
-3. If the key exists, is completed, and the fingerprint doesn't match — return 422 (same key, different request body is a client error)
-4. If the key exists but is still locked (in-flight) — return 409
-5. If the key is expired — delete it and treat the request as new
+2. If the key exists, is completed, and the fingerprint matches - replay the stored response immediately
+3. If the key exists, is completed, and the fingerprint doesn't match - return 422 (same key, different request body is a client error)
+4. If the key exists but is still locked (in-flight) - return 409
+5. If the key is expired - delete it and treat the request as new
 6. New key: atomic insert, lock, execute, cache response, complete
 
 The locking is done with a unique constraint and a conditional update instead of `SELECT FOR UPDATE`. That makes it work with SQLite.
@@ -98,7 +98,7 @@ After 5 failures, the delivery moves to the dead letter queue. A circuit breaker
 ## Tech Stack
 
 - **Framework**: Laravel 12
-- **Database**: SQLite (zero external dependencies — clone and run)
+- **Database**: SQLite (zero external dependencies - clone and run)
 - **Queue**: Laravel database queues (no Redis)
 - **PHP**: 8.2+
 - **Testing**: PestPHP via PHPUnit
@@ -155,11 +155,11 @@ The `payment_events` table is never updated or deleted from. The `payments` tabl
 
 ### Immutable ledger entries
 
-Real double-entry bookkeeping doesn't allow edits. A posted entry is permanent. Corrections require new offsetting entries. This is enforced at the model level — model events block updates and deletes. The API has no endpoint to modify an entry directly. This isn't just aesthetics; it's what makes the audit trail trustworthy.
+Real double-entry bookkeeping doesn't allow edits. A posted entry is permanent. Corrections require new offsetting entries. This is enforced at the model level - model events block updates and deletes. The API has no endpoint to modify an entry directly. This isn't just aesthetics; it's what makes the audit trail trustworthy.
 
 ### Circuit breaker state persisted on the model
 
-The circuit breaker state (CLOSED/OPEN/HALF_OPEN) is stored on the `webhook_endpoints` table alongside the endpoint URL and secret. This means no Redis, no separate state store, no additional infrastructure. It persists across deploys and restarts. The tradeoff is that it's not well-suited to horizontally scaled workers racing to update the same row — acceptable here, and a known limitation.
+The circuit breaker state (CLOSED/OPEN/HALF_OPEN) is stored on the `webhook_endpoints` table alongside the endpoint URL and secret. This means no Redis, no separate state store, no additional infrastructure. It persists across deploys and restarts. The tradeoff is that it's not well-suited to horizontally scaled workers racing to update the same row - acceptable here, and a known limitation.
 
 ### Simulated gateway keyed on amount
 
@@ -190,11 +190,11 @@ POST /api/v1/payments/{id}/authorize
 
 # Capture (full or partial)
 POST /api/v1/payments/{id}/capture
-{"amount": 4000}  # optional — defaults to full authorized amount
+{"amount": 4000}  # optional - defaults to full authorized amount
 
 # Refund (full or partial)
 POST /api/v1/payments/{id}/refund
-{"amount": 1000}  # optional — defaults to full capturable amount
+{"amount": 1000}  # optional - defaults to full capturable amount
 
 # Cancel
 POST /api/v1/payments/{id}/cancel
@@ -296,7 +296,7 @@ No. It's missing API authentication, rate limiting, proper secrets management, a
 
 **Why SQLite?**
 
-Zero setup. Anyone can clone this and run `php artisan migrate` without installing a database server. The project models correct behavior, not production infrastructure. If this were targeting production, PostgreSQL is the obvious choice — advisory locks for the idempotency layer, better concurrency, proper `LISTEN/NOTIFY` for queue workers.
+Zero setup. Anyone can clone this and run `php artisan migrate` without installing a database server. The project models correct behavior, not production infrastructure. If this were targeting production, PostgreSQL is the obvious choice - advisory locks for the idempotency layer, better concurrency, proper `LISTEN/NOTIFY` for queue workers.
 
 **Why not use a state machine library?**
 
@@ -316,11 +316,11 @@ Because naive percentage-based splitting loses cents to rounding. If you split $
 
 **Why HMAC-SHA256 for webhook signatures?**
 
-It's the established pattern (Stripe, GitHub, and most others use it). The recipient can verify the payload wasn't tampered with using the shared secret. Including a timestamp in the signed payload prevents replay attacks. There's nothing novel here — it's just the right way to do it.
+It's the established pattern (Stripe, GitHub, and most others use it). The recipient can verify the payload wasn't tampered with using the shared secret. Including a timestamp in the signed payload prevents replay attacks. There's nothing novel here - it's just the right way to do it.
 
 **Why no frontend?**
 
-Frontends are out of scope for this project series. The interesting engineering in Stripe isn't their checkout form — it's everything behind it. This project is about the backend.
+Frontends are out of scope for this project series. The interesting engineering in Stripe isn't their checkout form - it's everything behind it. This project is about the backend.
 
 ---
 
